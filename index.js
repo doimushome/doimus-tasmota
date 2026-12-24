@@ -378,7 +378,7 @@ async function pollHost(state, host) {
     host.failures = 0;
     host.backoff = state.config.pollMs;
     host.nextPollAt = now + state.config.pollMs;
-    state.warnedAuth = false;
+    host.warnedAuth = false;
 
     resolveHostKey(host, parsed);
     applyStatus(state, host, parsed);
@@ -387,8 +387,8 @@ async function pollHost(state, host) {
     host.failures += 1;
     host.backoff = Math.min(Math.max(host.backoff, state.config.pollMs) * 2, MAX_BACKOFF_MS);
     host.nextPollAt = now + host.backoff;
-    if (/HTTP 401|web password/i.test(String(err.message || err)) && !state.warnedAuth) {
-      state.warnedAuth = true;
+    if (/HTTP 401|web password/i.test(String(err.message || err)) && !host.warnedAuth) {
+      host.warnedAuth = true;
       warnApi(
         state,
         "tasmota_auth_failed",
@@ -739,7 +739,6 @@ function start(config, api) {
     discovering: false,
     offlineCycles: 0,
     warnedOffline: false,
-    warnedAuth: false,
     warnedEmpty: false,
     stopped: false,
     disposers: [],
