@@ -1,0 +1,28 @@
+{
+  "name": "doimus-tasmota",
+  "version": "1.0.0",
+  "description": "Doimus plugin for Tasmota devices — relays, dimmers, sensors and energy meters over the local Tasmota HTTP API",
+  "license": "Apache-2.0",
+  "author": "Matteo Crippa",
+  "main": "index.js",
+  "doimus": {
+    "type": "native",
+    "test_action": "testConfig"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/doimushome/doimus-tasmota.git"
+  },
+  "bugs": "https://github.com/doimushome/doimus-tasmota/issues",
+  "homepage": "https://github.com/doimushome/doimus-tasmota#readme",
+  "keywords": [
+    "doimus",
+    "doimus-plugin",
+    "tasmota",
+    "sonoff",
+    "home-automation"
+  ]
+}

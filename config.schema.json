@@ -1,0 +1,70 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "hosts": {
+        "title": "Devices",
+        "type": "array",
+        "add": "Add Tasmota device",
+        "description": "Optional. Leave empty and the plugin finds Tasmota devices on your network by itself — add a row only to pin an address or rename a device.",
+        "items": {
+          "title": "Tasmota device",
+          "type": "object",
+          "properties": {
+            "name": {
+              "title": "Name",
+              "type": "string",
+              "placeholder": "Kitchen relay",
+              "description": "Shown in the app instead of the device's own FriendlyName."
+            },
+            "ip": {
+              "title": "IP address",
+              "type": "string",
+              "placeholder": "192.168.1.50",
+              "description": "The device's address on your local network. Reserve it in your router so it does not change.",
+              "discover": {
+                "action": "discover",
+                "params": {},
+                "valueKey": "ip",
+                "labelKey": "name",
+                "hint": "Tap Scan to find Tasmota devices on the network"
+              }
+            }
+          }
+        }
+      },
+      "poll_seconds": {
+        "title": "Poll interval (seconds)",
+        "type": "integer",
+        "default": 10,
+        "minimum": 2,
+        "maximum": 300,
+        "advanced": true,
+        "description": "How often each device is read. Each poll is one HTTP request to the device."
+      },
+      "discover_minutes": {
+        "title": "Re-scan interval (minutes)",
+        "type": "integer",
+        "default": 15,
+        "minimum": 0,
+        "maximum": 1440,
+        "advanced": true,
+        "description": "How often to look for new Tasmota devices on your network. 0 turns automatic discovery off and uses only the addresses above."
+      },
+      "username": {
+        "title": "Web username",
+        "type": "string",
+        "default": "admin",
+        "advanced": true,
+        "description": "Only needed if you set a web password on the device (Tasmota's WebPassword command). Tasmota's default username is admin."
+      },
+      "password": {
+        "title": "Web password",
+        "type": "string",
+        "format": "password",
+        "advanced": true,
+        "description": "The password you set with the device's WebPassword command, if any. Stored on your hub and sent to the device over your local network only."
+      }
+    }
+  }
+}
