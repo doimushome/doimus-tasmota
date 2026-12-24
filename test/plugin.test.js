@@ -28,10 +28,12 @@ function makeApi(config) {
     registered: [],
     updates: [],
     logs: [],
+    warnings: [],
     handlers: { command: null, action: null },
     config,
   };
   api.log = (level, message) => api.logs.push({ level, message });
+  api.reportWarning = (code, message) => api.warnings.push({ code, message });
   api.registerDevice = (device) => api.registered.push(fixtures.clone(device));
   api.updateDeviceState = (id, state) => api.updates.push({ id, state: { ...state } });
   api.onCommand = (handler) => {
@@ -466,6 +468,35 @@ describe("offline handling", () => {
     assert.deepStrictEqual(api.updates.at(-1), { id: "tasmota-a4cf124a1b2c-ch1", state: { online: true } });
   });
 
+  test("a web password refusal and an all-offline fleet raise warnings once", async (t) => {
+    useDataDir(t);
+    const config = { hosts: [{ ip: "192.168.1.50" }], discover_minutes: 0 };
+    const transport = makeTransport({
+      "192.168.1.50": makeDevice({
+        status: () => new Error("HTTP 401 — the device has a web password; set it in the plugin settings"),
+      }),
+    });
+    const api = makeApi(config);
+    boot(t, { config, api, transport });
+
+    await plugin.__pollOnce();
+    assert.ok(api.warnings.some((warning) => warning.code === "tasmota_auth_failed"));
+    assert.ok(!api.warnings.some((warning) => warning.code === "tasmota_devices_unreachable"));
+
+    await plugin.__pollOnce();
+    assert.strictEqual(api.warnings.filter((warning) => warning.code === "tasmota_auth_failed").length, 1);
+    assert.ok(api.warnings.some((warning) => warning.code === "tasmota_devices_unreachable"));
+  });
+
+  test("a background sweep that finds nothing warns that no Tasmota devices answered", async (t) => {
+    useDataDir(t);
+    const api = makeApi({});
+    boot(t, { config: {}, api, transport: makeTransport({}), subnets: ["10.0.0"] });
+
+    await plugin.__discoverOnce(200);
+    assert.ok(api.warnings.some((warning) => warning.code === "tasmota_no_devices"));
+  });
+
   test("an unreachable device at start registers nothing and says so", async (t) => {
     useDataDir(t);
     const config = { hosts: [{ ip: "192.168.1.99" }], discover_minutes: 0 };
@@ -677,6 +708,25 @@ describe("setup actions", () => {
     const result = await api.action("testConfig");
     assert.strictEqual(typeof result.ok, "boolean");
     await assert.rejects(() => api.action("somethingElse"), /unknown action/);
+  });
+
+  test("the device-scoped refresh action reads its host now", async (t) => {
+    useDataDir(t);
+    let doc = fixtures.singleRelay();
+    const config = { hosts: [{ ip: "192.168.1.50" }], discover_minutes: 0 };
+    const transport = makeTransport({ "192.168.1.50": makeDevice({ status: () => doc }) });
+    const api = makeApi(config);
+    boot(t, { config, api, transport });
+
+    await plugin.__pollOnce();
+    doc = fixtures.singleRelay({ power: "OFF" });
+    const refreshed = await api.action("tasmota.refresh", { deviceId: "tasmota-a4cf124a1b2c-ch1" });
+    assert.strictEqual(refreshed.ok, true);
+    assert.match(refreshed.message, /Refreshed 192\.168\.1\.50/);
+    assert.deepStrictEqual(api.updates.at(-1), { id: "tasmota-a4cf124a1b2c-ch1", state: { on: false } });
+
+    const missing = await api.action("tasmota.refresh", { deviceId: "tasmota-nope" });
+    assert.strictEqual(missing.ok, false);
   });
 
   test("testConfig builds its transport from the config being tested", async (t) => {

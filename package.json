@@ -7,7 +7,15 @@
   "main": "index.js",
   "doimus": {
     "type": "native",
-    "test_action": "testConfig"
+    "host": "shared",
+    "test_action": "testConfig",
+    "actions": [
+      {
+        "name": "tasmota.refresh",
+        "label": "Refresh",
+        "scope": "device"
+      }
+    ]
   },
   "scripts": {
     "test": "node --test test/*.test.js"

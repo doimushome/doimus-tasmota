@@ -70,6 +70,12 @@ function isObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+function warnApi(state, code, message) {
+  if (state && state.api && typeof state.api.reportWarning === "function") {
+    state.api.reportWarning(code, message);
+  }
+}
+
 function text(value) {
   if (value === undefined || value === null) return null;
   const out = String(value).trim();
@@ -372,6 +378,7 @@ async function pollHost(state, host) {
     host.failures = 0;
     host.backoff = state.config.pollMs;
     host.nextPollAt = now + state.config.pollMs;
+    state.warnedAuth = false;
 
     resolveHostKey(host, parsed);
     applyStatus(state, host, parsed);
@@ -380,6 +387,14 @@ async function pollHost(state, host) {
     host.failures += 1;
     host.backoff = Math.min(Math.max(host.backoff, state.config.pollMs) * 2, MAX_BACKOFF_MS);
     host.nextPollAt = now + host.backoff;
+    if (/HTTP 401|web password/i.test(String(err.message || err)) && !state.warnedAuth) {
+      state.warnedAuth = true;
+      warnApi(
+        state,
+        "tasmota_auth_failed",
+        `A Tasmota device at ${host.ip} asked for a web password (HTTP 401). Enter the device's web password in the plugin settings.`,
+      );
+    }
     if (host.online !== false) {
       host.online = false;
       state.log("warn", `${host.ip} unreachable: ${err.message}`);
@@ -417,9 +432,30 @@ async function pollCycle(state) {
     const now = Date.now();
     const due = [...state.hosts.values()].filter((host) => (host.nextPollAt || 0) <= now);
     await mapLimit(due, POLL_CONCURRENCY, (host) => pollHost(state, host));
+    noteFleetReachability(state);
   } finally {
     state.polling = false;
     if (!state.stopped) schedulePoll(state, state.config.pollMs);
+  }
+}
+
+// Warn once when every known host has been tried and none answered, and reset
+// the latch as soon as one comes back.
+function noteFleetReachability(state) {
+  const hosts = [...state.hosts.values()];
+  if (hosts.length && hosts.every((host) => host.online === false)) {
+    state.offlineCycles = (state.offlineCycles || 0) + 1;
+    if (state.offlineCycles >= 2 && !state.warnedOffline) {
+      state.warnedOffline = true;
+      warnApi(
+        state,
+        "tasmota_devices_unreachable",
+        "None of the known Tasmota devices answered. Check that they are powered on and reachable at their addresses.",
+      );
+    }
+  } else {
+    state.offlineCycles = 0;
+    state.warnedOffline = false;
   }
 }
 
@@ -521,6 +557,15 @@ async function runDiscovery(state, budgetMs) {
   try {
     const found = await scanLan(state.transport, state, budgetMs, true);
     if (state.stopped) return [];
+    if (!found.length && state.hosts.size === 0 && !state.warnedEmpty) {
+      state.warnedEmpty = true;
+      warnApi(
+        state,
+        "tasmota_no_devices",
+        "No Tasmota devices answered on this network. Check that they are powered on and reachable over HTTP, or add an address under Devices.",
+      );
+    }
+    if (found.length) state.warnedEmpty = false;
     let changed = false;
     for (const candidate of found) {
       if (adoptCandidate(state, candidate)) changed = true;
@@ -649,12 +694,28 @@ async function discoverAction(state, rawConfig) {
   };
 }
 
+// Device-scoped Refresh: read the host behind one device now, so a stale card
+// can be brought up to date without waiting for the next poll.
+async function refreshDevice(state, params) {
+  const deviceId = params && params.deviceId ? String(params.deviceId) : "";
+  const entry = state && state.devices.get(deviceId);
+  if (!entry) return { ok: false, message: "That device is not managed by this plugin." };
+  const host = state.hosts.get(entry.hostIp);
+  if (!host) return { ok: false, message: "That device's address is no longer known." };
+  await pollHost(state, host);
+  if (state.stopped) return { ok: false, message: "The plugin restarted while refreshing." };
+  return host.online
+    ? { ok: true, message: `Refreshed ${entry.hostIp}.` }
+    : { ok: false, message: `${entry.hostIp} did not answer.` };
+}
+
 async function handleAction(state, action, params) {
   const api = state.api;
   const supplied = isObject(params) ? params.config : undefined;
   const config = supplied || (typeof api.getConfig === "function" && api.getConfig()) || state.config;
   if (action === "testConfig") return testConfig(state, config);
   if (action === "discover") return discoverAction(state, config);
+  if (action === "tasmota.refresh") return refreshDevice(state, params);
   throw new Error(`unknown action: ${action}`);
 }
 
@@ -676,6 +737,10 @@ function start(config, api) {
     discoverTimer: null,
     polling: false,
     discovering: false,
+    offlineCycles: 0,
+    warnedOffline: false,
+    warnedAuth: false,
+    warnedEmpty: false,
     stopped: false,
     disposers: [],
     log: null,
@@ -736,6 +801,7 @@ async function __pollOnce() {
   const state = active;
   if (!state) return;
   await mapLimit([...state.hosts.values()], POLL_CONCURRENCY, (host) => pollHost(state, host));
+  noteFleetReachability(state);
 }
 
 function __discoverOnce(budgetMs) {
