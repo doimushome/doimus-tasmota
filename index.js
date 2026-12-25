@@ -22,7 +22,8 @@ const path = require("node:path");
 
 const parser = require("./TasmotaParser");
 const discovery = require("./TasmotaDiscovery");
-const { createTransport: defaultTransport, REQUEST_TIMEOUT_MS } = require("./TasmotaClient");
+const { isObject, text, clamp } = parser;
+const { createTransport: defaultTransport, REQUEST_TIMEOUT_MS, normalizeBase } = require("./TasmotaClient");
 
 const LABEL = "Tasmota";
 const CACHE_FILE = "doimus-tasmota-devices.json";
@@ -66,20 +67,10 @@ function __setSubnetProvider(fn) {
 
 // ── Small helpers ────────────────────────────────────────────────────────────
 
-function isObject(value) {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
 function warnApi(state, code, message) {
   if (state && state.api && typeof state.api.reportWarning === "function") {
     state.api.reportWarning(code, message);
   }
-}
-
-function text(value) {
-  if (value === undefined || value === null) return null;
-  const out = String(value).trim();
-  return out || null;
 }
 
 function numOr(value, fallback) {
@@ -88,18 +79,9 @@ function numOr(value, fallback) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function clamp(value, lo, hi) {
-  return Math.min(hi, Math.max(lo, value));
-}
-
 // A host may be typed as "192.168.1.50", "http://192.168.1.50/" or a hostname.
 function normalizeHost(raw) {
-  let value = String(raw === undefined || raw === null ? "" : raw).trim();
-  if (!value) return "";
-  value = value.replace(/^https?:\/\//i, "");
-  value = value.replace(/[/?#].*$/, "");
-  value = value.replace(/\s+/g, "");
-  return value;
+  return normalizeBase(raw).replace(/^http:\/\//, "");
 }
 
 async function mapLimit(items, limit, worker) {
@@ -863,10 +845,7 @@ module.exports = {
   __setSubnetProvider,
   __pollOnce,
   __discoverOnce,
-  __action,
   __state,
   __cachePath,
   __hold,
-  __parser: parser,
-  __discovery: discovery,
 };

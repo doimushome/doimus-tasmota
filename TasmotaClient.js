@@ -17,7 +17,6 @@
 
 const { httpFetch } = require("./http");
 
-const DEFAULT_TIMEOUT_MS = 4000;
 const REQUEST_TIMEOUT_MS = 4000;
 
 // "192.168.1.50", "http://192.168.1.50/", "tasmota-1a2b.local" → a URL base.
@@ -64,7 +63,7 @@ function createTransport(config) {
 
   async function request(host, command, timeoutMs) {
     const url = commandUrl(host, command, auth);
-    const timeout = Number(timeoutMs) > 0 ? Number(timeoutMs) : DEFAULT_TIMEOUT_MS;
+    const timeout = Number(timeoutMs) > 0 ? Number(timeoutMs) : REQUEST_TIMEOUT_MS;
     let res;
     try {
       res = await httpFetch(url, {

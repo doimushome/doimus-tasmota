@@ -392,8 +392,9 @@ function buildDeviceSpecs({ hostKey, parsed, name }) {
 }
 
 module.exports = {
-  isTasmotaStatus,
-  isTasmotaNet,
+  isObject,
+  text,
+  clamp,
   normalizeMac,
   slug,
   parseStatus,
@@ -401,6 +402,4 @@ module.exports = {
   powerFromResponse,
   dimmerFromResponse,
   buildDeviceSpecs,
-  deviceId,
-  __parse: { collectRelays, collectDimmer, collectSensor, collectEnergy, friendlyNames, parseOn },
 };

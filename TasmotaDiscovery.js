@@ -55,7 +55,7 @@ function detectSubnets(interfaces) {
     }
   }
   if (prefixes.length) return prefixes;
-  return FALLBACK_PREFIXES.filter((prefix) => !seen.has(prefix));
+  return FALLBACK_PREFIXES;
 }
 
 // "192.168.1" → ["192.168.1.1", …, "192.168.1.254"] (network and broadcast
@@ -110,7 +110,6 @@ async function sweep({
 module.exports = {
   detectSubnets,
   expandPrefix,
-  isPrivateIPv4,
   sweep,
   FALLBACK_PREFIXES,
   PROBE_CONCURRENCY,
