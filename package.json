@@ -1,6 +1,6 @@
 {
   "name": "doimus-tasmota",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Doimus plugin for Tasmota devices — relays, dimmers, sensors and energy meters over the local Tasmota HTTP API",
   "license": "Apache-2.0",
   "author": "Matteo Crippa",
